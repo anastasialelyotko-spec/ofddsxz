@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Charge the Battery</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{
+  height:100%;width:100%;overflow:hidden;
+  font-family:'Nunito',sans-serif;
+  user-select:none;-webkit-user-select:none;
+  touch-action:manipulation;
+}
+
+#app{
+  max-width:430px;
+  margin:0 auto;
+  height:100vh;
+  position:relative;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  background:#2d0050;
+  cursor:pointer;
+}
+
+/* smooth bg color transition via JS */
+#bg-layer{
+  position:absolute;inset:0;
+  pointer-events:none;
+  z-index:0;
+  transition:background 0.5s ease;
+}
+
+/* ── TITLE ── */
+.title{
+  margin-top:52px;
+  font-size:34px;font-weight:900;
+  color:#fff;text-align:center;line-height:1.1;
+  text-shadow:0 2px 20px rgba(0,0,0,0.4);
+  z-index:2;letter-spacing:-0.5px;
+  pointer-events:none;
+}
+
+/* ── CENTRE ZONE ── */
+.center-zone{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  z-index:2;
+  pointer-events:none;
+  width:100%;
+}
+
+/* ── VERTICAL BATTERY ── */
+.battery-wrap{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+/* top nub (positive terminal) */
+.battery-nub-top{
+  width:64px;height:20px;
+  background:rgba(255,255,255,0.28);
+  border-radius:8px 8px 0 0;
+  border:2.5px solid rgba(255,255,255,0.45);
+  border-bottom:none;
+  margin-bottom:-2px;
+  position:relative;z-index:1;
+}
+.battery-outer{
+  width:190px;height:360px;
+  border-radius:24px;
+  border:3px solid rgba(255,255,255,0.55);
+  background:rgba(255,255,255,0.07);
+  backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:blur(6px);
+  position:relative;
+  overflow:hidden;
+  transition:box-shadow 0.2s;
+}
+.battery-outer.flash-white{
+  box-shadow:0 0 60px 18px rgba(255,255,255,0.85)!important;
+}
+/* fill grows from BOTTOM */
+.battery-fill{
+  position:absolute;
+  left:4px;right:4px;bottom:4px;
+  border-radius:14px;
+  height:1%;
+  min-height:6px;
+  background:linear-gradient(180deg,#ff8800,#ff3b3b);
+  transition:height 0.32s ease, background 0.4s ease;
+}
+/* % text */
+.battery-pct{
+  position:absolute;
+  inset:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:62px;font-weight:900;color:#fff;
+  text-shadow:0 2px 14px rgba(0,0,0,0.55);
+  letter-spacing:-1px;
+  z-index:3;
+}
+
+/* POWER LEVEL */
+.power-label{
+  margin-top:18px;
+  font-size:13px;font-weight:800;
+  letter-spacing:3px;color:rgba(255,255,255,0.5);
+  text-align:center;
+}
+.charged-msg{
+  margin-top:14px;
+  font-size:22px;font-weight:900;color:#fff;
+  text-align:center;line-height:1.2;
+  opacity:0;transform:scale(0.6);
+  transition:opacity 0.45s,transform 0.5s cubic-bezier(0.34,1.5,0.64,1);
+  text-shadow:0 0 20px #ffe066,0 0 40px #ffcc00;
+}
+.charged-msg.on{opacity:1;transform:scale(1);}
+
+/* ── AMBIENT BOLTS ── */
+.ambient{
+  position:absolute;font-size:30px;
+  pointer-events:none;z-index:1;
+  filter:drop-shadow(0 0 6px #ff9900);
+  animation:ambPulse var(--ap,3s) ease-in-out infinite var(--ad,0s);
+}
+@keyframes ambPulse{
+  0%,100%{opacity:0.18;transform:scale(1) rotate(var(--ar,0deg));}
+  50%{opacity:0.6;transform:scale(1.2) rotate(var(--ar,0deg));}
+}
+
+/* ── FLYING BOLT ── */
+.bolt{
+  position:absolute;font-size:58px;
+  pointer-events:none;z-index:10;
+  filter:drop-shadow(0 0 12px #ff9900) drop-shadow(0 0 24px #ffcc00);
+  animation:boltFly var(--dur,0.6s) ease-in forwards;
+}
+@keyframes boltFly{
+  0%{opacity:1;transform:translate(0,0) scale(1.1) rotate(var(--rot,0deg));}
+  75%{opacity:1;}
+  100%{opacity:0;transform:translate(var(--ex),var(--ey)) scale(0.4) rotate(var(--rot,0deg));}
+}
+
+/* ── MEGA BOLT (full-screen lightning strike) ── */
+.mega-bolt{
+  position:absolute;
+  pointer-events:none;
+  z-index:20;
+  animation:megaFade var(--md,0.7s) ease-out forwards;
+}
+@keyframes megaFade{
+  0%{opacity:1;}
+  60%{opacity:0.8;}
+  100%{opacity:0;}
+}
+/* Screen flash overlay */
+.screen-flash{
+  position:absolute;inset:0;
+  pointer-events:none;
+  z-index:18;
+  border-radius:inherit;
+  animation:screenFlash var(--sf,0.5s) ease-out forwards;
+}
+@keyframes screenFlash{
+  0%{background:rgba(255,255,200,0.55);}
+  40%{background:rgba(255,255,200,0.3);}
+  100%{background:transparent;}
+}
+
+/* ── BLINK ── */
+@keyframes blink{
+  0%,100%{border-color:rgba(255,60,60,0.55);box-shadow:0 0 18px rgba(255,60,60,0.3);}
+  50%{border-color:rgba(255,60,60,1);box-shadow:0 0 38px rgba(255,60,60,0.75);}
+}
+.battery-outer.blinking{animation:blink 0.9s ease-in-out infinite;}
+
+/* ── CONFETTI ── */
+.conf{
+  position:absolute;width:10px;height:10px;border-radius:3px;
+  pointer-events:none;z-index:6;
+  animation:confFall var(--cd,2s) ease-in var(--cdelay,0s) forwards;
+}
+@keyframes confFall{
+  0%{transform:translate(0,0) rotate(0deg);opacity:1;}
+  100%{transform:translate(var(--cx),var(--cy)) rotate(720deg);opacity:0;}
+}
+
+/* ── TAP RIPPLE ── */
+.tap-ripple{
+  position:absolute;border-radius:50%;
+  border:2px solid rgba(255,255,255,0.3);
+  pointer-events:none;z-index:3;
+  animation:rippleOut 0.55s ease-out forwards;
+}
+@keyframes rippleOut{
+  from{width:0;height:0;opacity:0.7;transform:translate(-50%,-50%);}
+  to{width:130px;height:130px;opacity:0;transform:translate(-50%,-50%);}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bg-layer"></div>
+
+  <!-- ambient bolts -->
+  <div class="ambient" style="top:18%;left:5%;--ar:-20deg;--ap:3.2s;--ad:0s;">⚡</div>
+  <div class="ambient" style="top:35%;left:3%;--ar:10deg;--ap:4.1s;--ad:0.8s;font-size:26px;">⚡</div>
+  <div class="ambient" style="top:58%;left:6%;--ar:-15deg;--ap:2.9s;--ad:1.4s;font-size:24px;">⚡</div>
+  <div class="ambient" style="top:76%;left:5%;--ar:5deg;--ap:3.8s;--ad:0.3s;font-size:28px;">⚡</div>
+  <div class="ambient" style="top:16%;right:5%;--ar:20deg;--ap:3.5s;--ad:0.5s;">⚡</div>
+  <div class="ambient" style="top:42%;right:4%;--ar:-10deg;--ap:2.7s;--ad:1.2s;font-size:26px;">⚡</div>
+  <div class="ambient" style="top:65%;right:5%;--ar:8deg;--ap:4.3s;--ad:0.7s;font-size:24px;">⚡</div>
+  <div class="ambient" style="top:82%;right:4%;--ar:-5deg;--ap:3.1s;--ad:1.8s;font-size:28px;">⚡</div>
+  <div class="ambient" style="bottom:14%;left:20%;--ar:-18deg;--ap:5s;--ad:2s;font-size:22px;">⚡</div>
+  <div class="ambient" style="bottom:22%;right:18%;--ar:12deg;--ap:4.6s;--ad:0.4s;font-size:25px;">⚡</div>
+
+  <div class="title">Charge the<br>Battery</div>
+
+  <div class="center-zone">
+    <div class="battery-wrap">
+      <div class="battery-nub-top"></div>
+      <div class="battery-outer blinking" id="battery">
+        <div class="battery-fill" id="fill"></div>
+        <div class="battery-pct" id="pct">1%</div>
+      </div>
+    </div>
+    <div class="power-label">POWER LEVEL</div>
+    <div class="charged-msg" id="charged">FULLY CHARGED! ⚡</div>
+  </div>
+</div>
+
+<script>
+const app      = document.getElementById('app');
+const bgLayer  = document.getElementById('bg-layer');
+const fill     = document.getElementById('fill');
+const pctEl    = document.getElementById('pct');
+const bat      = document.getElementById('battery');
+const chargedEl= document.getElementById('charged');
+
+let level    = 1;
+let charging = false;
+let chargeTimer = null;
+let boltTimer   = null;
+let done     = false;
+
+/* ── CENTER OF BATTERY ── */
+function batCenter(){
+  const br = bat.getBoundingClientRect();
+  const ar = app.getBoundingClientRect();
+  return { x: br.left - ar.left + br.width/2, y: br.top - ar.top + br.height/2 };
+}
+
+/* ── COLOUR HELPERS ── */
+function fillColor(p){
+  const h = Math.round(p * 1.2);
+  return `linear-gradient(180deg, hsl(${Math.min(h+25,140)},85%,58%), hsl(${h},90%,48%))`;
+}
+
+function updateBg(p){
+  /* purple-red → deep green */
+  const r = Math.round(45  - p * 0.42);
+  const g = Math.round(0   + p * 0.52);
+  const b = Math.round(80  - p * 0.79);
+  bgLayer.style.background = `rgb(${r},${g},${b})`;
+  bgLayer.style.opacity = '1';
+}
+
+/* ── RENDER ── */
+function updateUI(){
+  fill.style.height   = Math.max(level,1) + '%';
+  fill.style.background = fillColor(level);
+  pctEl.textContent   = level + '%';
+  updateBg(level);
+  if(level > 20) bat.classList.remove('blinking');
+  else           bat.classList.add('blinking');
+}
+
+/* ── FLYING BOLT ── */
+function launchBolt(){
+  if(done) return;
+  const c  = batCenter();
+  const W  = app.offsetWidth;
+  const H  = app.offsetHeight;
+  const side = Math.floor(Math.random()*4);
+  let sx, sy;
+  if(side===0){sx = Math.random()*W;  sy = -50;}
+  else if(side===1){sx = W+50;        sy = Math.random()*H;}
+  else if(side===2){sx = Math.random()*W; sy = H+50;}
+  else             {sx = -50;         sy = Math.random()*H;}
+
+  const rot = Math.round(Math.random()*60 - 30);
+  const dur = 0.45 + Math.random()*0.3;
+  const b   = document.createElement('div');
+  b.className = 'bolt';
+  b.textContent = '⚡';
+  b.style.cssText = `left:${sx}px;top:${sy}px;--ex:${c.x-sx}px;--ey:${c.y-sy}px;--dur:${dur}s;--rot:${rot}deg;`;
+  app.appendChild(b);
+  setTimeout(()=>{
+    bat.classList.add('flash-white');
+    setTimeout(()=>bat.classList.remove('flash-white'), 110);
+    b.remove();
+  }, dur*1000 - 40);
+}
+
+/* ── MEGA DISCHARGE (100%) ── */
+function megaEffect(){
+  /* 1. giant screen flash */
+  const sf = document.createElement('div');
+  sf.className = 'screen-flash';
+  sf.style.setProperty('--sf','0.7s');
+  app.appendChild(sf);
+  setTimeout(()=>sf.remove(), 750);
+
+  /* 2. many giant bolts from all corners + edges simultaneously */
+  const c = batCenter();
+  const W = app.offsetWidth;
+  const H = app.offsetHeight;
+  const origins = [
+    {sx:0,   sy:0},    {sx:W,sy:0},
+    {sx:0,   sy:H},    {sx:W,sy:H},
+    {sx:W/2, sy:0},    {sx:W/2,sy:H},
+    {sx:0,   sy:H/2},  {sx:W,sy:H/2},
+    {sx:W*0.25,sy:0},  {sx:W*0.75,sy:0},
+    {sx:W*0.25,sy:H},  {sx:W*0.75,sy:H},
+  ];
+  origins.forEach(({sx,sy},i)=>{
+    const delay = i * 35;
+    setTimeout(()=>{
+      const mb = document.createElement('div');
+      mb.className = 'mega-bolt';
+      mb.textContent = '⚡';
+      const sz = 72 + Math.floor(Math.random()*40);
+      const rot = Math.round(Math.random()*40 - 20);
+      mb.style.cssText =
+        `left:${sx}px;top:${sy}px;font-size:${sz}px;` +
+        `filter:drop-shadow(0 0 16px #ffe066) drop-shadow(0 0 32px #ff9900) drop-shadow(0 0 48px #fff);` +
+        `transform:translate(-50%,-50%) rotate(${rot}deg);` +
+        `--md:0.8s;`;
+      app.appendChild(mb);
+
+      /* animate toward battery */
+      mb.animate([
+        {transform:`translate(-50%,-50%) rotate(${rot}deg) scale(1.2)`, opacity:1},
+        {transform:`translate(${(c.x-sx)*0.85}px,${(c.y-sy)*0.85}px) rotate(${rot}deg) scale(0.3)`, opacity:0}
+      ],{duration:700, easing:'ease-in', fill:'forwards'});
+
+      setTimeout(()=>mb.remove(), 800);
+    }, delay);
+  });
+
+  /* 3. pulse battery border green */
+  bat.style.boxShadow = '0 0 60px 20px rgba(80,255,120,0.9), 0 0 120px 40px rgba(80,255,120,0.5)';
+  bat.style.borderColor = 'rgba(100,255,130,0.9)';
+  setTimeout(()=>{
+    bat.style.boxShadow = '';
+    bat.style.borderColor = '';
+  }, 1200);
+
+  /* 4. extra rapid bolts for 2s */
+  let count = 0;
+  const extra = setInterval(()=>{
+    launchBolt(); launchBolt(); launchBolt();
+    if(++count > 10) clearInterval(extra);
+  }, 150);
+
+  /* 5. bg white flash then settle green */
+  bgLayer.style.transition = 'background 0.1s';
+  bgLayer.style.background = '#eeffcc';
+  setTimeout(()=>{
+    bgLayer.style.transition = 'background 0.6s ease';
+    bgLayer.style.background = 'rgb(0,53,20)';
+  }, 150);
+}
+
+/* ── TICK ── */
+function tick(){
+  if(level >= 100){ stopCharging(); finishGame(); return; }
+  level = Math.min(level+1, 100);
+  updateUI();
+}
+
+function stopCharging(){
+  charging = false;
+  clearInterval(chargeTimer);
+  clearInterval(boltTimer);
+}
+
+/* ── FINISH ── */
+function finishGame(){
+  done = true;
+  bat.classList.remove('blinking');
+  chargedEl.classList.add('on');
+  megaEffect();
+  /* confetti */
+  const cols = ['#ffd700','#22c55e','#4ade80','#fff','#86efac','#a3f7bf'];
+  for(let i=0;i<30;i++){
+    const cf = document.createElement('div');
+    cf.className = 'conf';
+    const cx = (Math.random()-0.5)*320;
+    const cy = -(80+Math.random()*220);
+    const dl = Math.random()*0.5;
+    const dr = 1.5+Math.random()*0.9;
+    cf.style.cssText =
+      `left:${app.offsetWidth/2}px;top:${app.offsetHeight*0.5}px;` +
+      `background:${cols[i%cols.length]};` +
+      `--cx:${cx}px;--cy:${cy}px;--cd:${dr}s;--cdelay:${dl}s;`;
+    app.appendChild(cf);
+    setTimeout(()=>cf.remove(),(dr+dl)*1000+100);
+  }
+}
+
+function resetGame(){
+  done = false; level = 1;
+  chargedEl.classList.remove('on');
+  bat.classList.add('blinking');
+  bat.style.boxShadow=''; bat.style.borderColor='';
+  bgLayer.style.transition = 'background 0.5s ease';
+  updateUI();
+}
+
+/* ── TAP RIPPLE ── */
+function addRipple(e){
+  const ar = app.getBoundingClientRect();
+  const cx = (e.clientX ?? e.touches?.[0]?.clientX ?? ar.width/2)  - ar.left;
+  const cy = (e.clientY ?? e.touches?.[0]?.clientY ?? ar.height/2) - ar.top;
+  const r  = document.createElement('div');
+  r.className = 'tap-ripple';
+  r.style.left = cx+'px'; r.style.top = cy+'px';
+  app.appendChild(r);
+  setTimeout(()=>r.remove(), 600);
+}
+
+/* ── START ON FIRST TAP ── */
+function onTap(e){
+  if(done){ resetGame(); return; }
+  addRipple(e);
+  if(charging) return;
+  charging = true;
+  chargeTimer = setInterval(tick, 80);
+  boltTimer   = setInterval(()=>{
+    launchBolt();
+    if(Math.random() < 0.45) launchBolt();
+  }, 650);
+}
+
+app.addEventListener('mousedown', onTap);
+app.addEventListener('touchstart', onTap, {passive:true});
+
+updateUI();
+</script>
+</body>
+</html>
